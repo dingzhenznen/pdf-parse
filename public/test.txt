@@ -1,0 +1,15 @@
+# PDF API Server - Static Files
+
+This is a test file to verify static file serving.
+
+## Features
+- Static files are served from the `/static/` endpoint
+- Files are stored in the `public/` directory
+- Supports all common file types (HTML, CSS, JS, images, etc.)
+
+## Examples
+- Access this file: http://localhost:3000/static/test.txt
+- Access HTML page: http://localhost:3000/static/index.html
+- Access any file in public/: http://localhost:3000/static/yourfile.ext
+
+静态资源服务正常工作! ✅
