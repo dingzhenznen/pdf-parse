@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const uploadMiddleware = require('../middleware/upload');
 const { addIconToPdf } = require('../pdf-add-icon');
+const { mergePdfOperation } = require('../pdf-merge');
 
 /**
  * POST /process
@@ -181,5 +182,111 @@ function cleanupFiles(filePaths) {
         }
     });
 }
+
+/**
+ * POST /merge
+ * 合并PDF文件或在指定位置插入图片页面
+ * Merge PDF files or insert image pages at specified positions
+ */
+router.post('/merge', async (req, res) => {
+    try {
+        const { inputPdfUrl, position, type, sourceUrl, sourceUrls } = req.body;
+
+        console.log('🔍 [API] 收到合并请求:', { inputPdfUrl, position, type, sourceUrl, sourceUrls });
+
+        // 简单验证
+        if (!inputPdfUrl || position === undefined || position === null || !type) {
+            return res.status(400).json({
+                success: false,
+                error: '缺少必需参数',
+                code: 'MISSING_PARAMETER'
+            });
+        }
+
+        if (!['pdf', 'image'].includes(type)) {
+            return res.status(400).json({
+                success: false,
+                error: '无效的type参数',
+                code: 'INVALID_TYPE'
+            });
+        }
+
+        if (type === 'pdf' && !sourceUrl) {
+            return res.status(400).json({
+                success: false,
+                error: 'PDF类型需要sourceUrl参数',
+                code: 'MISSING_PARAMETER'
+            });
+        }
+
+        if (type === 'image' && (!sourceUrls || sourceUrls.length === 0)) {
+            return res.status(400).json({
+                success: false,
+                error: '图片类型需要sourceUrls参数',
+                code: 'MISSING_PARAMETER'
+            });
+        }
+
+        if (typeof position !== 'number' || position < -1) {
+            return res.status(400).json({
+                success: false,
+                error: '无效的position参数',
+                code: 'INVALID_POSITION'
+            });
+        }
+
+        console.log('✅ [API] 验证通过，开始合并...');
+
+        // 确保uploads目录存在
+        if (!fs.existsSync('uploads')) {
+            fs.mkdirSync('uploads', { recursive: true });
+        }
+
+        const outputFilename = `merged-${Date.now()}.pdf`;
+        const outputPath = path.join('uploads', outputFilename);
+
+        const mergeConfig = {
+            inputPdfUrl: inputPdfUrl.trim(),
+            position: parseInt(position),
+            type,
+            sourceUrl: type === 'pdf' ? sourceUrl.trim() : null,
+            sourceUrls: type === 'image' ? sourceUrls.map(url => url.trim()) : null,
+            outputPath
+        };
+
+        console.log('📋 [API] 配置:', { inputPdfUrl: mergeConfig.inputPdfUrl, position: mergeConfig.position, type: mergeConfig.type });
+
+        // 执行合并
+        const resultPath = await mergePdfOperation(mergeConfig);
+
+        console.log('✅ [API] 合并成功:', resultPath);
+
+        // 读取并发送文件
+        const fileData = fs.readFileSync(resultPath);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${outputFilename}"`);
+        res.send(fileData);
+
+        // 清理临时文件
+        try {
+            fs.unlinkSync(resultPath);
+            console.log('🧹 [API] 清理完成');
+        } catch (e) {
+            console.warn('⚠️ [API] 清理失败:', e.message);
+        }
+
+    } catch (error) {
+        console.error('❌ [API] 错误:', error.message);
+        console.error('📋 [API] 堆栈:', error.stack);
+
+        res.status(500).json({
+            success: false,
+            error: '合并处理失败',
+            code: 'MERGE_ERROR',
+            details: error.message
+        });
+    }
+});
 
 module.exports = router;
