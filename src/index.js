@@ -54,7 +54,8 @@ app.get('/', (req, res) => {
         version: '1.0.0',
         endpoints: {
             health: 'GET /',
-            process: 'POST /api/pdf/process'
+            process: 'POST /api/pdf/process',
+            merge: 'POST /api/pdf/merge'
         }
     });
 });
@@ -116,6 +117,7 @@ const server = app.listen(PORT, () => {
     console.log(`  GET  /              - Health check`);
     console.log(`  GET  /static/*      - Static files`);
     console.log(`  POST /api/pdf/process - Process PDF`);
+    console.log(`  POST /api/pdf/merge   - Merge PDFs/Insert Images`);
     console.log(`\nPress Ctrl+C to stop`);
     console.log('========================================\n');
 });
@@ -164,15 +166,17 @@ function gracefulShutdown(signal) {
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
-// Handle uncaught exceptions
+// Handle uncaught exceptions - Log but don't shutdown
 process.on('uncaughtException', (err) => {
-    console.error('[Uncaught Exception]', err);
-    gracefulShutdown('UNCAUGHT_EXCEPTION');
+    console.error('❌ [Uncaught Exception]', err);
+    console.error('📋 [Stack Trace]', err.stack);
+    // Don't shutdown, just log and continue
 });
 
-// Handle unhandled promise rejections
+// Handle unhandled promise rejections - Log but don't shutdown
 process.on('unhandledRejection', (reason, promise) => {
-    console.error('[Unhandled Rejection] at:', promise, 'reason:', reason);
+    console.error('❌ [Unhandled Rejection] at:', promise, 'reason:', reason);
+    // Don't shutdown, just log and continue
 });
 
 // Export app for testing
